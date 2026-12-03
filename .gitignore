@@ -18,3 +18,4 @@ outputs/generations/*
 # Never commit a token.
 .env
 *.token
+outputs/steering/*

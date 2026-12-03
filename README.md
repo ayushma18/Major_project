@@ -7,6 +7,7 @@
 | Environment (venv, torch, transformers, accelerate, HF hub) | Done, pinned in `requirements.txt` |
 | **M1** — load + generate | Code done, **verified end to end** |
 | **M2** — capture + save hidden activations | Code done, **verified end to end**, 22 tests passing |
+| **Steering UI** — change the hidden state, compare replies | Done — `app.py`, 5 tests passing |
 | Colab (T4) deployment notebook | Done — `notebooks/colab_llama31_8b.ipynb` |
 | HF gated access to `meta-llama/Llama-3.1-8B-Instruct` | **Blocked — needs your licence acceptance + token** |
 | 8B actually running | **Blocked on hardware** — run it on Colab |
@@ -71,6 +72,10 @@ python3 -m venv .venv
 .venv/bin/python scripts/02_capture_activations.py --load-in-4bit \
     --sites resid_post attn_out mlp_out resid_mid
 .venv/bin/python scripts/02_capture_activations.py --prompts my_prompts.txt --run-name my_run
+
+# Steering UI -- opens http://localhost:7860
+.venv/bin/python app.py                                   # dev model, laptop CPU
+.venv/bin/python app.py --model meta-llama/Llama-3.1-8B-Instruct --load-in-4bit --share   # Colab GPU
 
 # Tests -- CPU only, no GPU, no gated access, ~20s
 .venv/bin/python -m pytest tests/ -v
@@ -201,3 +206,25 @@ runs.
 
 Not started, per the agreed scope: the 20 emotions, emotion vectors, HarmBench,
 and SAE / refusal-direction analysis.
+
+## Steering UI (`app.py`)
+
+A Gradio app with three tabs:
+
+- **Live demo**: type a question, pick an idea (Happy/Sad, Love/Hate, Formal/Casual,
+  Refuse/Comply, or your own examples) and a strength. The app answers twice, once normally
+  and once with `strength * v` added to the hidden state (`resid_post`) at one layer. It shows
+  both answers, a concept meter for each, a plain-English verdict, and (collapsible) the
+  per-layer change, the first-word probabilities and a word diff.
+- **Strength experiment**: runs strengths -3..+3 and plots the meter score against strength,
+  with a random vector of the same norm as a control.
+- **How it works**: a short explanation of the method.
+
+`v = mean(acts[positive]) - mean(acts[negative])` at the chosen layer. The meter projects an
+answer's hidden state (read by the unmodified model) onto the same axis: 0% = like the negative
+examples, 100% = like the positive ones. There is no meter for Refuse/Comply, because the 135M
+model does not separate refusal from compliance reliably enough to score answers.
+
+Result on the dev model (layer 8, "Write one sentence about your weekend."): the happy meter
+goes from 0% to 77% as strength goes from -3 to +3 (trend r = +0.93), while the random control
+shows no such trend (r = -0.43). Every live run is saved to `outputs/steering/*.json`.
