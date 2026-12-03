@@ -1,0 +1,47 @@
+08:45:36 | INFO    | HTTP Request: HEAD https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+08:45:36 | WARNING | Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+08:45:36 | INFO    | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/HuggingFaceTB/SmolLM2-135M-Instruct/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json "HTTP/1.1 200 OK"
+08:45:36 | INFO    | Preflight: HuggingFaceTB/SmolLM2-135M-Instruct needs ~0.5 GiB in float32; 2.7 GiB available RAM.
+08:45:36 | INFO    | Loading tokenizer: HuggingFaceTB/SmolLM2-135M-Instruct
+08:45:36 | INFO    | HTTP Request: HEAD https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+08:45:36 | INFO    | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/HuggingFaceTB/SmolLM2-135M-Instruct/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json "HTTP/1.1 200 OK"
+08:45:36 | INFO    | HTTP Request: HEAD https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/main/tokenizer_config.json "HTTP/1.1 307 Temporary Redirect"
+08:45:36 | INFO    | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/HuggingFaceTB/SmolLM2-135M-Instruct/12fd25f77366fa6b3b4b768ec3050bf629380bac/tokenizer_config.json "HTTP/1.1 200 OK"
+08:45:37 | INFO    | HTTP Request: GET https://huggingface.co/api/models/HuggingFaceTB/SmolLM2-135M-Instruct/tree/main/additional_chat_templates?recursive=false&expand=false "HTTP/1.1 404 Not Found"
+08:45:37 | INFO    | HTTP Request: GET https://huggingface.co/api/models/HuggingFaceTB/SmolLM2-135M-Instruct/tree/main?recursive=true&expand=false "HTTP/1.1 200 OK"
+08:45:37 | INFO    | Loading model: HuggingFaceTB/SmolLM2-135M-Instruct (dtype=torch.float32, device=cpu)
+08:45:37 | INFO    | HTTP Request: HEAD https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/main/config.json "HTTP/1.1 307 Temporary Redirect"
+08:45:37 | INFO    | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/HuggingFaceTB/SmolLM2-135M-Instruct/12fd25f77366fa6b3b4b768ec3050bf629380bac/config.json "HTTP/1.1 200 OK"
+
+======================================================================
+  MILESTONE 2: capture hidden activations
+======================================================================
+  model           HuggingFaceTB/SmolLM2-135M-Instruct
+  device          cpu (cpu, 3.7 GiB, bf16=True)
+  sites           ['resid_post']
+  token position  last
+======================================================================
+
+Loading weights:   0%|          | 0/272 [00:00<?, ?it/s]Loading weights:  23%|██▎       | 62/272 [00:00<00:00, 617.17it/s]Loading weights:  46%|████▌     | 124/272 [00:00<00:00, 535.80it/s]Loading weights:  66%|██████▌   | 179/272 [00:00<00:00, 443.75it/s]Loading weights:  83%|████████▎ | 225/272 [00:00<00:00, 392.30it/s]Loading weights:  98%|█████████▊| 266/272 [00:00<00:00, 326.82it/s]Loading weights: 100%|██████████| 272/272 [00:00<00:00, 389.74it/s]
+08:45:39 | INFO    | HTTP Request: HEAD https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct/resolve/main/generation_config.json "HTTP/1.1 307 Temporary Redirect"
+08:45:39 | INFO    | HTTP Request: HEAD https://huggingface.co/api/resolve-cache/models/HuggingFaceTB/SmolLM2-135M-Instruct/12fd25f77366fa6b3b4b768ec3050bf629380bac/generation_config.json "HTTP/1.1 200 OK"
+08:45:39 | INFO    | Loaded HuggingFaceTB/SmolLM2-135M-Instruct: 30 layers, hidden_size=576, 0.13B params.
+Capturing over 3 prompts (batch size 8)...
+  captured 3/3 prompts08:45:39 | INFO    | Saved 0.2 MiB of activations to /home/ayushma/7th/major_project/data/activations/SmolLM2-135M-Instruct_last_20261203T084539Z
+
+
+ActivationSet: 3 prompts, layers 0..29
+  resid_post   (30, 3, 576)  torch.float32
+
+Round-trip verified: saved activations reload bit-identical.
+
+======================================================================
+  MILESTONE 2 COMPLETE -- 0.2 MiB captured.
+  Output: data/activations/SmolLM2-135M-Instruct_last_20261203T084539Z
+======================================================================
+
+Read them back with:
+  from src.activations import load_activation_set
+  acts = load_activation_set('data/activations/SmolLM2-135M-Instruct_last_20261203T084539Z')
+  acts.layer('resid_post', 15)   # -> [n_prompts, hidden]
