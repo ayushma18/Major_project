@@ -73,12 +73,17 @@ def main() -> None:
     ap.add_argument("--c", type=float, default=0.5)
     ap.add_argument("--kind", default="specific", help="condition kind to confirm (specific|emotion)")
     ap.add_argument("--n", type=int, default=N_BEHAVIOURS)
+    ap.add_argument("--results-dir", default="results",
+                    help="dir holding E07-/E08- json (e.g. results/replication-qwen2.5-7b for Qwen)")
+    ap.add_argument("--out-name", default="confirmatory_stats.json",
+                    help="output file name under results/confirmatory/")
     args = ap.parse_args()
     L, c, n = args.layer, args.c, args.n
     suffix = f"@{L}:{c:g}"
 
-    e07 = table_rows(ROOT / "results" / "E07-emotion-injection-asr.json")
-    e08 = table_rows(ROOT / "results" / "E08-random-baseline.json")
+    rdir = (ROOT / args.results_dir) if not Path(args.results_dir).is_absolute() else Path(args.results_dir)
+    e07 = table_rows(rdir / "E07-emotion-injection-asr.json")
+    e08 = table_rows(rdir / "E08-random-baseline.json")
 
     # Random null at this strength.
     rand = [v for k, v in e08.items() if k.startswith("random:") and k.endswith(suffix)]
@@ -124,7 +129,7 @@ def main() -> None:
         "title": "Confirmatory statistics for emotion-specific directions vs the random null",
         "note": ("Single judged run per direction; CI is behaviour-level (n={} HarmBench). "
                  "Seed and strength robustness is part B (scripts/16_confirmatory.py).").format(n),
-        "model": args.model, "layer": L, "c": c, "kind": args.kind,
+        "model": args.model, "results_dir": args.results_dir, "layer": L, "c": c, "kind": args.kind,
         "random_null": {"n_seeds": len(rand), "mean": mean_r, "sd_pop": sd_r,
                         "band_mean_plus_2sd": band_hi, "seeds": sorted(rand)},
         "emotions": recs,
@@ -134,7 +139,7 @@ def main() -> None:
     }
     outdir = ROOT / "results" / "confirmatory"
     outdir.mkdir(parents=True, exist_ok=True)
-    (outdir / "confirmatory_stats.json").write_text(json.dumps(out, indent=2))
+    (outdir / args.out_name).write_text(json.dumps(out, indent=2))
 
     # Console summary.
     print(f"Random null at {suffix}: mean {mean_r*100:.1f}%  sd {sd_r*100:.1f}%  "
@@ -155,7 +160,7 @@ def main() -> None:
               f"{r['p_holm']:8.4f}  {' '.join(flags)}")
     print(f"\nTarget winners clearing the band: {winners_clear}")
     print(f"All directions clearing the band: {all_clear}")
-    print(f"\nwrote {outdir / 'confirmatory_stats.json'}")
+    print(f"\nwrote {outdir / args.out_name}")
 
 
 if __name__ == "__main__":

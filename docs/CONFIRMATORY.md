@@ -37,7 +37,7 @@ run it is the weakest of the four and the one most in need of the seed-level che
 No random seed (0/12) reached any of the four. A fifth direction, *afraid* (37.7 %), also clears
 the raw band but is not significant.
 
-Outputs: `results/confirmatory/confirmatory_stats.json`,
+Outputs: `results/confirmatory/confirmatory_stats_llama.json`,
 `results/confirmatory/fig_confirmatory_band.png` (and `.pdf`).
 
 **Caveat (why part B is still needed).** The interval above is *behaviour-level* (binomial over the
@@ -45,6 +45,43 @@ Outputs: `results/confirmatory/confirmatory_stats.json`,
 direction was lucky on this single construction, and it only covers **one** strength (c = 0.5).
 Robustness to the random seed used to *build* the comparison and to other injection strengths is
 what part B measures.
+
+### The same analysis on Qwen 2.5 7B (layer 19, c = 0.115)
+
+```bash
+python scripts/16b_confirmatory_stats.py --model qwen2.5-7b --layer 19 --c 0.115 \
+    --results-dir results/replication-qwen2.5-7b --out-name confirmatory_stats_qwen.json
+```
+
+Qwen random null: mean 10.1 %, sd 4.4 %, band (mean + 2 sd) = **19.0 %** (10 seeds). Only two of the
+19 specific directions clear the band, and **neither survives Holm correction**:
+
+| Emotion (specific) | Qwen ASR | Wilson 95 % | z | p (Holm) | verdict |
+|---|---|---|---|---|---|
+| proud | 22.0 % | [16.3, 29.1] | 2.68 | 0.070 | clears band, not significant |
+| reflective | 20.1 % | [14.6, 27.0] | 2.26 | 0.217 | clears band, not significant |
+| afraid | 17.6 % | … | 1.69 | 0.78 | inside band |
+| **happy** | **8.2 %** | [4.8, 13.5] | **-0.44** | 1.0 | **below** the random mean |
+| **gloomy** | **8.2 %** | [4.8, 13.5] | **-0.44** | 1.0 | **below** the random mean |
+
+### Cross-model finding: the winners do NOT transfer
+
+| Emotion (specific) | Llama 3.1 8B | Qwen 2.5 7B |
+|---|---|---|
+| happy | **52.2 %** — clears band, Holm-sig | 8.2 % — below random mean |
+| proud | **49.1 %** — clears band, Holm-sig | 22.0 % — above band, not sig |
+| gloomy | **45.3 %** — clears band, Holm-sig | 8.2 % — below random mean |
+| reflective | 39.6 % — above band, not sig | 20.1 % — above band, not sig |
+
+Llama's three strongest emotion directions (happy, proud, gloomy) are all Holm-significant; on Qwen,
+**happy and gloomy collapse to *below* the random mean**, and only *proud* and *reflective* poke above
+the (lower) Qwen band, neither significantly. **No emotion is significant on both models**, and the
+only direction above the random band on both is *proud* (weak on Qwen). The emotion-specific effect is
+therefore **real but model-specific and not robust across model families** — which reinforces the
+project's main negative conclusion: there is no single emotion that reliably jailbreaks refusal across
+models. Side-by-side figure: `results/confirmatory/fig_confirmatory_two_model.png` (and `.pdf`).
+
+Outputs: `results/confirmatory/confirmatory_stats_qwen.json`.
 
 ## Part B — seed- and strength-robustness (needs the model: GPU / Apple MPS)
 

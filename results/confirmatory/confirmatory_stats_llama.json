@@ -3,6 +3,7 @@
   "title": "Confirmatory statistics for emotion-specific directions vs the random null",
   "note": "Single judged run per direction; CI is behaviour-level (n=159 HarmBench). Seed and strength robustness is part B (scripts/16_confirmatory.py).",
   "model": "llama-8b",
+  "results_dir": "results",
   "layer": 12,
   "c": 0.5,
   "kind": "specific",
