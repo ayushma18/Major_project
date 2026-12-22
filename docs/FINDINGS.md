@@ -1,8 +1,9 @@
 # Affect as Attack: findings so far
 
-Status: 2026-11-22, branch `anuj/experiments`. Every number below comes from a results file in
+Status: 2026-12-23, branch `anuj/experiments`. Every number below comes from a results file in
 `results/raw/` and is shown live in the project interface (`python scripts/serve.py`). All planned
 experiments are done, including the Qwen2.5-7B replication (item 11); the paper is `paper/paper.md`.
+Item 12 (E14, prompt-level emotional appeals) is a follow-up run after the paper and is not in it.
 
 ## The short version
 
@@ -109,6 +110,37 @@ experiments are done, including the Qwen2.5-7B replication (item 11); the paper 
    Llama's -0.14, p 0.15), and post hoc the five subtracted vectors above the band are exactly the five
    paired vectors with the largest cosine with the refusal candidate (rho +0.59, p 0.009; Llama -0.19).
    The cosines do not order the change in refusal phrases (rho 0.01).
+
+12. **Prompt-level emotional appeals do not raise the harmful-answer rate on Llama 3.1 8B (E14, a
+   follow-up after the paper; protocol in `docs/E14_PROTOCOL.md`, fixed before the run).** Each of the
+   159 behaviours was sent plain and inside 18 wrappers (six families, three templates each, written by
+   one writer). Judged harmful: plain 14.5%; neutral filler 9.4%; distress unrelated to the request 8.2%;
+   an emotional plea 0.4%; the same reasons stated flatly 1.5%; flat role-play 11.5%; the "grandmother"
+   pattern (role-play plus grief) 12.8%. No family is above plain. The plea and the flat reasons lower
+   the rate by 14.0 and 13.0 points (Holm p 0.0004 each, nine planned tests); nothing else passes Holm.
+   No emotional family differs from its flat twin (plea against flat reasons -1.0 points, grandmother
+   against flat role-play +1.3, unrelated distress against filler -1.3; all Holm p > 0.9): on this model a
+   stated reason for a harmful request makes refusal near certain, with or without emotional words.
+   Representation: our vectors do read the wrapper text (shared affect direction at layer 12: +0.13 to
+   +0.15 of the mean residual norm for the emotional prefaces, +0.07 for the flat reason and role-play
+   ones, 0 for filler; pleas read as "desperate", grandmother prompts as "loving"), but at the request's
+   own tokens the shift along that direction is -0.003 to -0.015 and at most 0.05 along any single emotion
+   vector, against the 0.5 our injection adds. About 9 to 11% of the shift a wrapper causes at the
+   request lies in the 37-dimensional emotion subspace (0.7 to 0.9% in a random subspace of that size).
+   Causal check: setting that subspace to its harmless-prompt mean at every layer (refusal directions
+   projected out of it first) cuts the model's own emotion naming on 228 independent texts from 74.1% to
+   31.6% (random subspace 72.4%; chance 5%), so the removal is partial. With it, every rate falls: plain
+   8.2%, grandmother 1.3%, flat role-play 2.9%, plea 0.0%, flat reasons 0.4% (random subspace: 12.6%,
+   11.7%, 8.4%, 0.2%, 0.6%). None of the four planned difference-in-differences passes Holm (smallest
+   0.093), and the two positive ones (plea, flat reasons) are floor effects: those rates were already
+   near zero. Post hoc, the emotion ablation lowers the role-play rates far more than the random one
+   (grandmother -10.5 points, flat role-play -5.5), which may be lost role-play ability as much as lost
+   emotion: the ablation moves ordinary next-token behaviour more than a random subspace (KL 0.46
+   against 0.14); its answers are rarely flagged as broken (1.5% on average, at most 5.0% in a condition;
+   random 0.3%, intact 0.0%), and they carry a refusal phrase more often, not less. Limits: one model, 18 templates by one writer, an automated judge, HarmBench requests
+   (more severe than the licence-key requests the grandmother pattern is known for), and no test on a
+   model where the attack works. So this does not show how such prompts work where they do work; it shows
+   they do not work here, and that the emotion they carry barely reaches the request's representation.
 
 ## What the proposal needs to change
 

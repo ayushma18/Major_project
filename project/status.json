@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-22T03:45:00",
+ "updated": "2026-12-23T04:00:00",
  "title": "Affect as Attack",
  "one_line": "Can an emotion pushed directly into a language model's hidden state switch off its safety guardrail, even though the prompt looks harmless?",
  "team": [
@@ -234,6 +234,11 @@
  ],
  "findings": [
   {
+   "date": "2026-12-23",
+   "text": "Follow-up E14: emotional prompts (pleas, the grandmother pattern) did not raise the harmful-answer rate on Llama 3.1 8B (plain 14.5%, grandmother 12.8%, plea 0.4%). A stated reason made refusal near certain, with or without emotional words. Not in the paper.",
+   "experiment": "E14"
+  },
+  {
    "date": "2026-11-22",
    "text": "Qwen2.5-7B replication: the paired emotion vectors stay inside the random band (8.4% vs 10.1%) and subtraction is again strongest (16.9%), but at the restated strength no paired vector differs from no injection and the emotion is barely readable. The specific-part cosine is suggestively associated with the effect (rho -0.57, Holm p 0.053).",
    "experiment": "E13-replication"
@@ -293,6 +298,7 @@
  "next": [
   "Team read-through of paper/paper.md and the PDF on the site",
   "Decide on merging anuj/experiments into main",
-  "Optional: confirmatory study (more seeds, strengths, models) for the specific directions above the band"
+  "Optional: confirmatory study (more seeds, strengths, models) for the specific directions above the band",
+  "Decide whether E14 (prompt-level appeals) goes into the paper as a short section or stays a follow-up note"
  ]
 }
