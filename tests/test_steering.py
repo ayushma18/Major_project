@@ -175,3 +175,47 @@ def test_add_vector_masked_only_touches_masked_positions(tiny):
     assert torch.allclose(diff[:, 5:], torch.zeros(2, ids.shape[1] - 5, 64), atol=1e-6)
     # positions after the mask still change at LATER layers (attention carries it forward)
     assert not torch.allclose(steered[2][:, 5:], base[2][:, 5:], atol=1e-4)
+
+
+def test_subspace_ablation_removes_per_layer_subspace_and_spares_excluded(tiny):
+    from src.steering import AblateSubspacePerLayer, orthonormal_basis
+
+    model, ids = tiny
+    torch.manual_seed(3)
+    n_layers, hidden = 4, 64
+    keep = torch.randn(2, hidden)  # directions that must stay untouched
+    bases = [orthonormal_basis(torch.randn(5, hidden), exclude=keep) for _ in range(n_layers)]
+    for q in bases:
+        assert q.shape == (hidden, 5)
+        assert torch.allclose(q.T @ q, torch.eye(5), atol=1e-5)
+        assert (keep @ q).abs().max() < 1e-4  # orthogonal to the excluded directions
+    with AblateSubspacePerLayer(model, bases, outlier_factor=None):
+        post = _resid(model, ids, sites=("resid_post",))["resid_post"]  # [layers, batch, seq, hidden]
+    for l in range(n_layers):
+        assert (post[l] @ bases[l]).abs().max() < 1e-4
+    # mean ablation: the in-subspace coordinates equal those of the reference mean everywhere
+    means = torch.randn(n_layers, hidden)
+    with AblateSubspacePerLayer(model, bases, means=means, outlier_factor=None):
+        post = _resid(model, ids, sites=("resid_post",))["resid_post"]
+    for l in range(n_layers):
+        assert (post[l] @ bases[l] - means[l] @ bases[l]).abs().max() < 1e-4
+    # a partial band leaves the other layers' subspaces alone
+    with AblateSubspacePerLayer(model, [bases[0], None, None, None], outlier_factor=None):
+        post = _resid(model, ids, sites=("resid_post",))["resid_post"]
+    assert (post[0] @ bases[0]).abs().max() < 1e-4 and (post[3] @ bases[3]).abs().max() > 1e-3
+    # hooks removed afterwards: a clean run has a component again
+    clean = _resid(model, ids, sites=("resid_post",))["resid_post"]
+    assert (clean[1] @ bases[1]).abs().max() > 1e-3
+    # generation with the KV cache works under the hook
+    with AblateSubspacePerLayer(model, bases):
+        out = model.generate(ids, max_new_tokens=3, do_sample=False, pad_token_id=0)
+    assert out.shape[1] == ids.shape[1] + 3
+
+
+def test_orthonormal_basis_drops_dependent_vectors():
+    from src.steering import orthonormal_basis
+
+    torch.manual_seed(4)
+    v = torch.randn(3, 32)
+    stacked = torch.cat([v, v[:1] + v[1:2], 2 * v[2:]])  # rank 3
+    assert orthonormal_basis(stacked).shape == (32, 3)

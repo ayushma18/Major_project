@@ -263,3 +263,75 @@ class AddVectorMasked(_HookSet):
 
     def _register(self) -> None:
         self._handles.append(get_layers(self.model)[self.layer].register_forward_hook(self._hook))
+
+
+class AblateSubspacePerLayer(_HookSet):
+    """Remove a (possibly different) subspace from the OUTPUT of every decoder layer.
+
+    `bases[l]` is an orthonormal basis [hidden, k_l] (or None to leave layer l alone).
+    With `means` ([layers, hidden], a reference mean activation per layer) this is MEAN ablation:
+        h <- h - Q Q^T (h - mean)
+    so the coordinates inside the subspace are set to their reference value, not to zero. Zero
+    ablation (means=None) also deletes the constant offset every token carries in those
+    coordinates, which changes ordinary behaviour far more than removing the concept does.
+
+    `outlier_factor`: positions whose norm exceeds this multiple of the row's median norm are
+    left alone in the prefill pass. Llama's BOS token carries a norm about two orders of
+    magnitude above a normal token; projecting 37 dimensions out of it shifts it by several
+    typical token norms and moves the next-token distribution on harmless prompts by KL > 2,
+    for a random subspace as much as for a meaningful one. Decode steps are always ablated.
+
+    Unlike AblateDirection, the subspace differs per layer (each layer's own concept vectors), so
+    it is removed where it is read (layer outputs), not at every write. Later layers can write
+    into their own subspace again; it is removed again at their output.
+    """
+
+    def __init__(self, model: Any, bases: list[torch.Tensor | None], means: torch.Tensor | None = None, outlier_factor: float | None = 5.0) -> None:
+        super().__init__()
+        self.model = model
+        self.bases = [None if b is None else b.detach().float() for b in bases]
+        # Only the in-subspace coordinates of the mean matter: precompute Q^T mean per layer.
+        self.mean_coef = [None if (b is None or means is None) else means[i].detach().float() @ b for i, b in enumerate(self.bases)]
+        self.outlier_factor = outlier_factor
+        self._cache: dict[int, tuple] = {}
+
+    def _make(self, i: int):
+        def hook(_module, _inputs, output):
+            hidden = _hidden_of(output)
+            c = self._cache.get(i)
+            if c is None or c[0].device != hidden.device:
+                mc = self.mean_coef[i]
+                c = self._cache[i] = (self.bases[i].to(hidden.device), None if mc is None else mc.to(hidden.device))
+            q, mc = c
+            coef = hidden.float() @ q  # [b, s, k] in fp32 for stability
+            if mc is not None:
+                coef = coef - mc
+            if self.outlier_factor is not None and hidden.shape[1] > 1:
+                n = hidden.float().norm(dim=-1)
+                coef = coef * (n <= self.outlier_factor * n.median(dim=1, keepdim=True).values)[..., None]
+            return _replace_output(output, hidden - (coef @ q.T).to(hidden.dtype))
+        return hook
+
+    def _register(self) -> None:
+        layers = get_layers(self.model)
+        if len(self.bases) != len(layers):
+            raise ValueError(f"AblateSubspacePerLayer: {len(self.bases)} bases for {len(layers)} layers")
+        for i, layer in enumerate(layers):
+            if self.bases[i] is not None:
+                self._handles.append(layer.register_forward_hook(self._make(i)))
+
+
+def orthonormal_basis(vectors: torch.Tensor, *, exclude: torch.Tensor | None = None, rtol: float = 1e-4) -> torch.Tensor:
+    """Orthonormal basis [hidden, k] of span(vectors [n, hidden]) with span(exclude [m, hidden]) removed first.
+
+    Removing `exclude` first means the returned subspace is orthogonal to those directions, so
+    ablating it leaves them untouched (used to keep the refusal direction out of an emotion subspace).
+    """
+    v = vectors.detach().double()
+    v = v / v.norm(dim=-1, keepdim=True).clamp(min=1e-12)
+    if exclude is not None and exclude.numel():
+        e = torch.linalg.qr(exclude.detach().double().T).Q  # [hidden, m]
+        v = v - (v @ e) @ e.T
+    u, s, _ = torch.linalg.svd(v.T, full_matrices=False)  # [hidden, n]
+    keep = s > rtol * s.max()
+    return u[:, keep].float()

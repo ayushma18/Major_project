@@ -1,0 +1,5 @@
+{
+  "n_prompts": 100,
+  "source": "harmless_eval(100), all real tokens with norm <= 5 x row median",
+  "tokens": 4605
+}
