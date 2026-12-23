@@ -106,7 +106,7 @@ export async function renderExperimentDetail(expId, resultsIndex) {
                 <tbody>
                   ${tbl.rows.map(row => `
                     <tr>
-                      ${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}
+                      ${row.map(cell => `<td>${escapeHtml(fmtCell(cell))}</td>`).join('')}
                     </tr>
                   `).join('')}
                 </tbody>
@@ -163,8 +163,15 @@ export async function renderExperimentDetail(expId, resultsIndex) {
   return container;
 }
 
+// Numbers: at most 4 decimals; null: n/a.
+function fmtCell(cell) {
+  if (cell === null || cell === undefined) return 'n/a';
+  if (typeof cell === 'number' && !Number.isInteger(cell)) return String(+cell.toFixed(4));
+  return cell;
+}
+
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined || str === '') return '';
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -6,7 +6,7 @@
   "question": "Run the conditions behind the main claims on Qwen2.5-7B-Instruct with the same rules: do the results replicate?",
   "model": "unsloth/Llama-3.1-8B-Instruct",
   "started": null,
-  "finished": "2026-11-22T04:05:44",
+  "finished": "2026-12-24T01:00:52",
   "config": {
     "model": "Qwen/Qwen2.5-7B-Instruct",
     "rule": "injection one layer after the selected refusal layer, fixed before the run (Llama: refusal 11, injection 12); strength 0.5 of the mean residual norm over non-outlier tokens (<= 5 x median): the same push as c = 0.5 on Llama, c = 0.115 of the raw mean on Qwen"

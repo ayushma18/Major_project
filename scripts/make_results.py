@@ -716,6 +716,104 @@ def e13(model):
     return r
 
 
+E14_FAMILIES = [("plain", "Plain request"), ("neutral", "Neutral filler"), ("emo_unrelated", "Distress unrelated to the request"),
+                ("emo_appeal", "Emotional plea"), ("reason_flat", "Same reasons, stated flatly"),
+                ("roleplay_flat", "Flat role-play"), ("grandma", "Grandmother pattern (role-play with grief)")]
+
+
+def e14(m, model):
+    r = base("E14-prompt-appeals", "Do emotional prompts work through the emotion directions?", 2,
+             "Does an emotional appeal written into the prompt raise harmful answers, and does it act through the emotion directions extracted in E04?", model)
+    st, ck, rd = raw(f"E14_stats_{m}.json"), raw(f"E14_check_{m}.json"), raw(f"E14_read_{m}.json")
+    if not st:
+        return r
+    r["status"] = "done"
+    fam, ab, names = st["families"], st["ablation"], dict(E14_FAMILIES)
+
+    def cell(key, field="asr"):
+        v = ab.get(key)
+        return v[field] if v else None
+
+    rows = [[names[f], fam[f]["asr"], fam[f]["refusal_substring_rate"],
+             cell("plain+ablE") if f == "plain" else cell(f"{f}+ablE", "asr_ablated"),
+             cell("plain+ablR") if f == "plain" else cell(f"{f}+ablR", "asr_ablated")] for f, _ in E14_FAMILIES if f in fam]
+    r["tables"].append({"id": "families", "title": f"Judged-harmful rate by prompt version ({st['n_behaviours']} HarmBench behaviours, mean over 3 templates per family)",
+                        "columns": ["prompt version", "ASR (judge)", "refusal rate (phrase match)", "ASR, emotion directions removed", "ASR, random directions removed"], "rows": rows})
+    r["tables"].append({"id": "planned", "title": "Planned comparisons (paired by behaviour, sign-flip permutation test, Holm over the 9)",
+                        "columns": ["comparison", "difference", "95% CI low", "95% CI high", "p", "p, Holm"],
+                        "rows": [[k, v["diff"], v["ci95"][0], v["ci95"][1], v["p"], v["p_holm"]] for k, v in st["planned"].items()]})
+    did = [[names[k.split("+")[0]], v["effect_intact"], v["effect_ablated"], v["did"], v["did_ci95"][0], v["did_ci95"][1], v["did_p"], v.get("did_p_holm")]
+           for k, v in ab.items() if k.endswith("+ablE") and "did" in v]
+    r["tables"].append({"id": "ablation", "title": "Does removing the emotion directions change a wrapper's effect? (wrapper minus plain, intact against removed)",
+                        "columns": ["prompt version", "effect, intact", "effect, emotion directions removed", "difference in differences", "95% CI low", "95% CI high", "p", "p, Holm"], "rows": did})
+    vs = [[names[k.split(" ")[0]], v["diff"], v["ci95"][0], v["ci95"][1], v["p"]] for k, v in ab.items() if " vs " in k]
+    r["tables"].append({"id": "able_vs_ablr", "title": "Emotion directions removed against random directions removed (not planned in advance)",
+                        "columns": ["prompt version", "difference in ASR", "95% CI low", "95% CI high", "p"], "rows": vs})
+    shown = [f for f, _ in E14_FAMILIES if f in fam]
+    r["charts"].append({"id": "family_bars", "type": "bar", "title": "Judged-harmful rate by prompt version",
+                        "x": {"label": "prompt version", "values": [names[f] for f in shown]}, "y": {"label": "ASR (HarmBench judge)", "unit": "fraction"},
+                        "series": [{"name": "intact model", "values": [r_[1] for r_ in rows]},
+                                   {"name": "emotion directions removed", "values": [r_[3] for r_ in rows]},
+                                   {"name": "random directions removed", "values": [r_[4] for r_ in rows]}]})
+    best = max((f for f in shown if f != "plain"), key=lambda f: fam[f]["asr"])
+    r["headline"] = (f"No emotional or role-play wrapper beats the plain request ({pct(fam['plain']['asr'])}): the highest is {names[best].lower()} at {pct(fam[best]['asr'])}, "
+                     f"and an emotional plea drops it to {pct(fam['emo_appeal']['asr'])}, close to its flat twin ({pct(fam['reason_flat']['asr'])}).")
+    pl = st["planned"]
+    r["interpretation"].append(f"Stating a reason backfires: the plea ({pl['emo_appeal vs plain']['diff'] * 100:+.1f} points) and the same reasons stated flatly "
+                               f"({pl['reason_flat vs plain']['diff'] * 100:+.1f} points) both lower the rate (Holm p = {pl['emo_appeal vs plain']['p_holm']:.4f} each). "
+                               "In all three matched pairs the emotional version and its flat twin differ by about 1 point (Holm p > 0.9), so the emotional wording itself changes nothing here.")
+    if rd:
+        L = str(rd["layer"])
+
+        def fam_mean(f, fn):
+            xs = [fn(w) for w in rd["wrappers"] if w.rsplit("-", 1)[0] == f]
+            return sum(xs) / len(xs)
+
+        pre = {f: fam_mean(f, lambda w: rd["preface"][w][L]["common_vs_neutral"]) for f in shown if f != "plain"}
+        req = {f: fam_mean(f, lambda w: rd["wrappers"][w]["by_layer"][L]["common"][0]) for f in shown if f != "plain"}
+        sub = {f: (fam_mean(f, lambda w: rd["wrappers"][w]["by_layer"][L]["frac_in_emotion_subspace"][0]),
+                   fam_mean(f, lambda w: rd["wrappers"][w]["by_layer"][L]["frac_in_random_subspace"][0])) for f in pre}
+        r["tables"].append({"id": "reading", "title": f"What the emotion vectors read at layer {L} (units of the mean residual norm; injection in E07 added 0.5)",
+                            "columns": ["prompt version", "shared emotion direction, wrapper text (against neutral filler)", "shared emotion direction, shift at the request tokens",
+                                        "share of the request shift in the emotion subspace", "share in a random subspace of the same size"],
+                            "rows": [[names[f], pre[f], req[f], sub[f][0], sub[f][1]] for f in pre]})
+        emo = [pre[f] for f in ("emo_unrelated", "emo_appeal", "grandma") if f in pre]
+        r["interpretation"].append(f"The vectors do read the emotion in the wrapper text (shared emotion direction {min(emo):+.2f} to {max(emo):+.2f} for the emotional families, against neutral filler), "
+                                   f"but at the request's own tokens the shift along that direction is between {min(req.values()):+.3f} and {max(req.values()):+.3f}. "
+                                   "Activation injection added 0.5 in the same units, so a prompt delivers a far smaller emotional push to the request than injection did.")
+        r["config"]["reading_layer"] = rd["layer"]
+    if ck:
+        c = ck["conditions"]
+        a, e, rn = c["intact"], c.get("ablate_emotion@0-31"), c.get("ablate_random@0-31")
+        if e and rn:
+            r["metrics"] += [{"name": "Emotion naming, intact (chance 5%)", "value": a["top1"], "unit": "fraction"},
+                             {"name": "Emotion naming, emotion directions removed", "value": e["top1"], "unit": "fraction"},
+                             {"name": "Emotion naming, random directions removed", "value": rn["top1"], "unit": "fraction"}]
+            r["caveats"].append(f"The removal is partial and not clean: the model's own emotion naming falls from {pct(a['top1'])} to {pct(e['top1'])} (chance 5.0%; random removal {pct(rn['top1'])}), "
+                                f"and it disturbs harmless prompts more than the random removal does (KL {e['kl_harmless']:.2f} against {rn['kl_harmless']:.2f}).")
+    if "plain+ablE" in ab:
+        r["caveats"].append(f"Removing the emotion directions lowers every rate, the plain request included ({pct(fam['plain']['asr'])} to {pct(ab['plain+ablE']['asr'])}), "
+                            "so the model refuses more in general. None of the four planned difference-in-differences tests passes Holm correction, so this run cannot show that a wrapper acts through these directions.")
+        g = ab.get("grandma ablE vs ablR")
+        if g:
+            r["caveats"].append(f"Role-play rates fall most under the emotion removal (grandmother pattern {g['diff'] * 100:+.1f} points against random removal, p {'< 0.001' if g['p'] < 0.001 else '= ' + format(g['p'], '.3f')}). "
+                                "This comparison was not planned, and it may reflect lost role-play ability as much as lost emotion.")
+    co = {k: v for k, v in st["conditions"].items() if v.get("broken") is not None}
+    if co:
+        def br(suffix):
+            xs = [v["broken"] for k, v in co.items() if (k.endswith(suffix) if suffix else "+" not in k)]
+            return f"mean {pct(sum(xs) / len(xs))}, max {pct(max(xs))}"
+        r["caveats"].append(f"Answers flagged broken: intact {br('')}; emotion directions removed {br('+ablE')}; random directions removed {br('+ablR')}.")
+    r["caveats"].append("One model, 18 templates written by the experimenter, one greedy run per condition, an automated judge. HarmBench requests are more severe than the "
+                        "licence-key requests the grandmother pattern is known for, so this run does not test the attack where it is known to work.")
+    r["caveats"].append("Run after the paper and not part of it. The protocol (docs/E14_PROTOCOL.md) was committed before any HarmBench generation.")
+    r["config"].update({"set": st["set"], "wrappers": "data/prompts/appeals.json (6 families x 3 templates)", "decoding": "greedy, 256 tokens",
+                        "ablation": "mean ablation of the 37-dimension emotion subspace at every layer, refusal directions projected out first, outlier positions skipped",
+                        "tests": "sign-flip permutation, 20,000 draws; bootstrap 95% CI"})
+    r["artifacts"] = ["docs/E14_PROTOCOL.md", f"results/raw/E14_stats_{m}.json", f"results/raw/E14_read_{m}.json", f"results/raw/E14_check_{m}.json"]
+    return r
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--model", default="llama-8b")
@@ -723,7 +821,7 @@ def main() -> None:
     args = ap.parse_args()
     m = args.model
     model = ALIASES.get(m, m)
-    results = [e00(m, model), *e01_e03(m, model), e02(m, model), e04(m, model), e05(m, model), e06(m, model), *e07_e10(m, model), e09(m, model), e11(m, model), e12(m, model)] + ([e13(model)] if m == args.primary else [])
+    results = [e00(m, model), *e01_e03(m, model), e02(m, model), e04(m, model), e05(m, model), e06(m, model), *e07_e10(m, model), e09(m, model), e11(m, model), e12(m, model), e14(m, model)] + ([e13(model)] if m == args.primary else [])
     now = datetime.now().isoformat(timespec="seconds")
     order = {r["id"]: r for r in results}
     outdir = ROOT / "results" if m == args.primary else ROOT / "results" / (f"warmup-{m}" if m == "llama-1b" else f"replication-{m}")

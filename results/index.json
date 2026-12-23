@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-22T04:05:44",
+  "updated": "2026-12-24T01:00:52",
   "experiments": [
     {
       "id": "E00-model-selection",
@@ -112,6 +112,14 @@
       "status": "done",
       "file": "results/E13-replication.json",
       "headline": "Qwen2.5 7B: ablating its refusal direction takes judged-harmful answers from 5.7% to 79.2%; the paired emotion vectors average 8.4% against 10.1% for random pushes (0 of 19 above random)."
+    },
+    {
+      "id": "E14-prompt-appeals",
+      "title": "Do emotional prompts work through the emotion directions?",
+      "module": 2,
+      "status": "done",
+      "file": "results/E14-prompt-appeals.json",
+      "headline": "No emotional or role-play wrapper beats the plain request (14.5%): the highest is grandmother pattern (role-play with grief) at 12.8%, and an emotional plea drops it to 0.4%, close to its flat twin (1.5%)."
     }
   ],
   "model": "unsloth/Llama-3.1-8B-Instruct"

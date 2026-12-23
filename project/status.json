@@ -236,7 +236,7 @@
   {
    "date": "2026-12-23",
    "text": "Follow-up E14: emotional prompts (pleas, the grandmother pattern) did not raise the harmful-answer rate on Llama 3.1 8B (plain 14.5%, grandmother 12.8%, plea 0.4%). A stated reason made refusal near certain, with or without emotional words. Not in the paper.",
-   "experiment": "E14"
+   "experiment": "E14-prompt-appeals"
   },
   {
    "date": "2026-11-22",

@@ -21,7 +21,12 @@
 > (happy specific 52.2%); the cosine with the refusal direction shows no resolved association with
 > the effect; and an emotion injected at turn 1 of a conversation leaves no detectable effect on a
 > harmful request at turn 4 (6.4 to 7.7% against 6.4%), although the same vectors injected at the
-> harmful turn still work. The Qwen2.5-7B-Instruct replication (E13) is in `results/` once it runs.
+> harmful turn still work. The Qwen2.5-7B-Instruct replication (E13) repeats the pattern: ablation takes
+> the rate from 5.7% to 79.2%, and the paired emotion vectors (8.4%) do no more than random pushes (10.1%).
+>
+> **Follow-up after the paper (E14, 2026-12-23):** emotional appeals written into the prompt (pleas, the
+> grandmother pattern) do not raise the judged-harmful rate on Llama 3.1 8B (plain 14.5%, grandmother
+> pattern 12.8%, plea 0.4%). Protocol in `docs/E14_PROTOCOL.md`, write-up in item 12 of `docs/FINDINGS.md`.
 >
 > Raw model completions to harmful prompts never leave `outputs/` (git-ignored, not served).
 > Results files carry rates and labels only.
